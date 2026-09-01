@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lista de Tarefas · Daniel Marcos Labs</title>
+  <meta name="description" content="Lista de tarefas no browser, com localStorage. Um laboratório de Daniel Marcos." />
+  <style>
+    :root {
+      --bg: #0B1220;
+      --text: #E8EEF7;
+      --muted: #9AA8BC;
+      --accent: #D4AF37;
+      --accent-dim: rgba(212, 175, 55, 0.16);
+      --card: #121A2B;
+      --line: rgba(232, 238, 247, 0.08);
+      --danger: #E26D7A;
+      --ok: #6FCF97;
+      --shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.5;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .site-header, .site-footer {
+      padding: 1rem 1.25rem;
+      border-color: var(--line);
+    }
+    .site-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 1rem;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(212,175,55,0.06), transparent);
+    }
+    .brand {
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--text);
+      text-decoration: none;
+    }
+    .brand:hover { color: var(--accent); text-decoration: none; }
+    .brand span { color: var(--accent); }
+    .tag { color: var(--muted); font-size: 0.85rem; }
+    main {
+      width: min(720px, calc(100% - 2rem));
+      margin: 1.5rem auto 2.5rem;
+      flex: 1;
+    }
+    h1 { font-size: 1.65rem; margin: 0 0 0.35rem; font-weight: 700; }
+    .lead { color: var(--muted); margin: 0 0 1.25rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 1rem;
+      box-shadow: var(--shadow);
+    }
+    form.add {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 0.6rem;
+    }
+    @media (max-width: 640px) {
+      form.add { grid-template-columns: 1fr; }
+      .site-header { flex-direction: column; }
+    }
+    input[type="text"], input[type="date"] {
+      background: #0B1220;
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 0.7rem 0.85rem;
+      font: inherit;
+      outline: none;
+      width: 100%;
+    }
+    input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+    button {
+      font: inherit;
+      cursor: pointer;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      padding: 0.7rem 1rem;
+      font-weight: 600;
+    }
+    .btn-gold {
+      background: var(--accent);
+      color: #0B1220;
+    }
+    .btn-gold:hover { filter: brightness(1.08); }
+    .btn-ghost {
+      background: transparent;
+      color: var(--text);
+      border-color: var(--line);
+    }
+    .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+      justify-content: space-between;
+      margin: 1rem 0;
+    }
+    .filters { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+    .filters button[aria-pressed="true"] {
+      background: var(--accent-dim);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+    .meta { color: var(--muted); font-size: 0.9rem; }
+    ul.todos {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+    .todo {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 0.75rem;
+      align-items: start;
+      padding: 0.85rem 0.95rem;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+    .todo.done .title { text-decoration: line-through; color: var(--muted); }
+    .todo .title { font-weight: 600; }
+    .todo .due { font-size: 0.82rem; color: var(--muted); margin-top: 0.15rem; }
+    .todo .due.overdue { color: var(--danger); }
+    .todo .due.soon { color: var(--accent); }
+    .icon-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 0.2rem 0.4rem;
+      font-size: 1.1rem;
+    }
+    .icon-btn:hover { color: var(--danger); }
+    input[type="checkbox"] {
+      width: 1.15rem;
+      height: 1.15rem;
+      accent-color: var(--accent);
+      margin-top: 0.2rem;
+    }
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 2rem 1rem;
+      border: 1px dashed var(--line);
+      border-radius: 12px;
+    }
+    .site-footer {
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 0.88rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="https://danielpro.dev">Daniel Marcos <span>· Labs</span></a>
+    <span class="tag">Lista de tarefas</span>
+  </header>
+  <main>
+    <h1>As tuas tarefas</h1>
+    <p class="lead">Adiciona, conclui e filtra. Tudo fica neste browser (localStorage) — nada é enviado para um servidor.</p>
+    <form class="card add" id="add-form" autocomplete="off">
+      <input type="text" id="title" name="title" placeholder="Nova tarefa…" required maxlength="200" aria-label="Texto da tarefa" />
+      <input type="date" id="due" name="due" aria-label="Data limite (opcional)" />
+      <button class="btn-gold" type="submit">Adicionar</button>
+    </form>
+    <div class="toolbar">
+      <div class="filters" role="group" aria-label="Filtro">
+        <button class="btn-ghost" data-filter="all" aria-pressed="true" type="button">Todas</button>
+        <button class="btn-ghost" data-filter="active" aria-pressed="false" type="button">Activas</button>
+        <button class="btn-ghost" data-filter="done" aria-pressed="false" type="button">Concluídas</button>
+      </div>
+      <div style="display:flex;gap:0.5rem;align-items:center;">
+        <span class="meta" id="count"></span>
+        <button class="btn-ghost" type="button" id="export">Exportar JSON</button>
+      </div>
+    </div>
+    <ul class="todos" id="list"></ul>
+    <p class="empty" id="empty" hidden>Nenhuma tarefa neste filtro. Adiciona uma acima.</p>
+  </main>
+  <footer class="site-footer">
+    Projecto de Daniel Marcos · Portfólio: <a href="https://danielpro.dev">danielpro.dev</a> · Código: <a href="https://github.com/danielcodemoz/TodoApp">este repositório no GitHub</a>
+  </footer>
+  <script>
+    const KEY = "danielpro.todoapp.v1";
+    const $ = (id) => document.getElementById(id);
+    let filter = "all";
+    let items = load();
+
+    function load() {
+      try {
+        const raw = localStorage.getItem(KEY);
+        const data = raw ? JSON.parse(raw) : [];
+        return Array.isArray(data) ? data : [];
+      } catch {
+        return [];
+      }
+    }
+    function save() {
+      localStorage.setItem(KEY, JSON.stringify(items));
+    }
+    function uid() {
+      return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    }
+    function todayISO() {
+      const d = new Date();
+      const z = (n) => String(n).padStart(2, "0");
+      return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate());
+    }
+    function dueClass(due, done) {
+      if (!due || done) return "";
+      if (due < todayISO()) return "overdue";
+      if (due === todayISO()) return "soon";
+      return "";
+    }
+    function dueLabel(due, done) {
+      if (!due) return "";
+      const cls = dueClass(due, done);
+      let extra = "";
+      if (cls === "overdue") extra = " · atrasada";
+      else if (cls === "soon") extra = " · hoje";
+      return "Até " + due.split("-").reverse().join("/") + extra;
+    }
+    function visible() {
+      return items.filter((t) => {
+        if (filter === "active") return !t.done;
+        if (filter === "done") return t.done;
+        return true;
+      });
+    }
+    function render() {
+      const list = $("list");
+      const shown = visible();
+      list.innerHTML = "";
+      shown.forEach((t) => {
+        const li = document.createElement("li");
+        li.className = "todo" + (t.done ? " done" : "");
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.checked = !!t.done;
+        box.setAttribute("aria-label", "Concluir: " + t.title);
+        box.addEventListener("change", () => {
+          t.done = box.checked;
+          save();
+          render();
+        });
+        const body = document.createElement("div");
+        const title = document.createElement("div");
+        title.className = "title";
+        title.textContent = t.title;
+        body.appendChild(title);
+        if (t.due) {
+          const due = document.createElement("div");
+          due.className = "due " + dueClass(t.due, t.done);
+          due.textContent = dueLabel(t.due, t.done);
+          body.appendChild(due);
+        }
+        const del = document.createElement("button");
+        del.className = "icon-btn";
+        del.type = "button";
+        del.setAttribute("aria-label", "Apagar tarefa");
+        del.textContent = "×";
+        del.addEventListener("click", () => {
+          items = items.filter((x) => x.id !== t.id);
+          save();
+          render();
+        });
+        li.append(box, body, del);
+        list.appendChild(li);
+      });
+      const active = items.filter((t) => !t.done).length;
+      $("count").textContent = active + (active === 1 ? " activa" : " activas") + " · " + items.length + " no total";
+      $("empty").hidden = shown.length > 0;
+    }
+
+    $("add-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const title = $("title").value.trim();
+      if (!title) return;
+      items.unshift({
+        id: uid(),
+        title,
+        due: $("due").value || "",
+        done: false,
+        created: new Date().toISOString()
+      });
+      $("title").value = "";
+      $("due").value = "";
+      $("title").focus();
+      save();
+      render();
+    });
+
+    document.querySelectorAll("[data-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        filter = btn.getAttribute("data-filter");
+        document.querySelectorAll("[data-filter]").forEach((b) => {
+          b.setAttribute("aria-pressed", String(b === btn));
+        });
+        render();
+      });
+    });
+
+    $("export").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(items, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "tarefas-" + todayISO() + ".json";
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+
+    render();
+  </script>
+</body>
+</html>
