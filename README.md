@@ -1,12 +1,19 @@
 # TodoApp
 
-**Ao vivo:** [https://danielcodemoz.github.io/TodoApp/](https://danielcodemoz.github.io/TodoApp/)
+Lista de tarefas no browser: adicionar, concluir, apagar, filtrar e persistir no `localStorage`. Sem servidor nem conta.
 
-Lista de tarefas no browser: adicionar, concluir, apagar, filtrar (todas / activas / concluídas), data limite opcional e exportação JSON. Os dados ficam no `localStorage` deste dispositivo — não há servidor nem conta.
+**Demo:** https://danielcodemoz.github.io/TodoApp/
 
-Sem frameworks. HTML, CSS e JavaScript nativos.
+## Stack
 
-- Portfólio: [danielpro.dev](https://danielpro.dev)
-- Código: [github.com/danielcodemoz/TodoApp](https://github.com/danielcodemoz/TodoApp)
+- HTML, CSS e JavaScript (`index.html`)
 
-Autor: Daniel Marcos
+## Correr localmente
+
+Abre `index.html` no browser.
+
+## Autor
+
+Daniel Marcos — consultor de TI em Maputo. Lab público, não é produto de cliente.
+
+https://danielpro.dev
