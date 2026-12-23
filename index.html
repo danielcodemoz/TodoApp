@@ -200,7 +200,7 @@
       border-radius: 12px;
     }
     .todo.done .title { text-decoration: line-through; color: var(--muted); }
-    .todo .title { font-weight: 600; }
+    .todo .title { font-weight: 600; overflow-wrap:anywhere; }
     .todo .due { font-size: 0.82rem; color: var(--muted); margin-top: 0.15rem; }
     .todo .due.overdue { color: var(--danger); }
     .todo .due.soon { color: var(--accent); }
@@ -231,7 +231,9 @@
       font-size: 0.88rem;
       text-align: center;
     }
-  </style>
+  html[data-theme="light"]{--accent:#13755D;--bg:#F4F9F5} h1{font-size:clamp(1.7rem,3vw,2.4rem)} button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px} 
+.todo{border-left:4px solid var(--accent);padding:1rem}.todo.done{border-left-color:var(--line)} .filters button{border-radius:100px}.card{border-radius:18px}.toolbar>div{flex-wrap:wrap}.todo>div{min-width:0}.icon-btn{min-width:44px;min-height:44px}
+*{scrollbar-color:var(--muted) var(--bg);scrollbar-width:thin} @media(max-width:520px){.header-right{flex-wrap:wrap}.site-footer{overflow-wrap:anywhere} button{min-height:40px}} </style>
 </head>
 <body>
   <header class="site-header">
@@ -249,7 +251,7 @@
       <input type="date" id="due" name="due" aria-label="Data limite (opcional)" />
       <button class="btn-gold" type="submit">Adicionar</button>
     </form>
-    <div class="toolbar">
+    <p id="storage-status" role="status"></p><section class="card" style="margin-top:1rem"><label for="search-tasks">Pesquisar tarefas</label><input id="search-tasks" type="text" placeholder="Escreve para filtrar…" /><progress id="completion" max="1" value="0" style="width:100%;margin-top:.8rem;accent-color:var(--accent)" aria-label="Progresso das tarefas"></progress><small id="progress-label" class="meta"></small></section><div class="toolbar">
       <div class="filters" role="group" aria-label="Filtro">
         <button class="btn-ghost" data-filter="all" aria-pressed="true" type="button">Todas</button>
         <button class="btn-ghost" data-filter="active" aria-pressed="false" type="button">Activas</button>
@@ -276,13 +278,13 @@
       try {
         const raw = localStorage.getItem(KEY);
         const data = raw ? JSON.parse(raw) : [];
-        return Array.isArray(data) ? data : [];
+        return Array.isArray(data) ? data.filter(t => t && typeof t.id === "string" && typeof t.title === "string") : [];
       } catch {
         return [];
       }
     }
     function save() {
-      localStorage.setItem(KEY, JSON.stringify(items));
+      try { localStorage.setItem(KEY, JSON.stringify(items)); $("storage-status").textContent = ""; } catch { $("storage-status").textContent = "Não foi possível guardar neste browser. Exporta as tarefas antes de fechar."; }
     }
     function uid() {
       return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -308,6 +310,7 @@
     }
     function visible() {
       return items.filter((t) => {
+        if (!t.title.toLocaleLowerCase().includes($("search-tasks").value.trim().toLocaleLowerCase())) return false;
         if (filter === "active") return !t.done;
         if (filter === "done") return t.done;
         return true;
@@ -346,6 +349,7 @@
         del.setAttribute("aria-label", "Apagar tarefa");
         del.textContent = "×";
         del.addEventListener("click", () => {
+          if (!window.confirm("Apagar esta tarefa?")) return;
           items = items.filter((x) => x.id !== t.id);
           save();
           render();
@@ -356,6 +360,7 @@
       const active = items.filter((t) => !t.done).length;
       $("count").textContent = active + (active === 1 ? " activa" : " activas") + " · " + items.length + " no total";
       $("empty").hidden = shown.length > 0;
+      $("completion").max = Math.max(1,items.length); $("completion").value=items.length-active; $("progress-label").textContent=(items.length-active)+" de "+items.length+" concluídas";
     }
 
     $("add-form").addEventListener("submit", (e) => {
@@ -395,6 +400,7 @@
       URL.revokeObjectURL(a.href);
     });
 
+    $("search-tasks").addEventListener("input",render);
     render();
     (function () {
       var KEY = "dm-labs-theme";
