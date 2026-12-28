@@ -234,6 +234,27 @@
   html[data-theme="light"]{--accent:#13755D;--bg:#F4F9F5} h1{font-size:clamp(1.7rem,3vw,2.4rem)} button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px} 
 .todo{border-left:4px solid var(--accent);padding:1rem}.todo.done{border-left-color:var(--line)} .filters button{border-radius:100px}.card{border-radius:18px}.toolbar>div{flex-wrap:wrap}.todo>div{min-width:0}.icon-btn{min-width:44px;min-height:44px}
 *{scrollbar-color:var(--muted) var(--bg);scrollbar-width:thin} @media(max-width:520px){.header-right{flex-wrap:wrap}.site-footer{overflow-wrap:anywhere} button{min-height:40px}} </style>
+<style>
+.lab-tools{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;padding:.8rem 1rem;margin:1rem 0;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--accent) 7%,var(--card,var(--panel)));font-variant-numeric:tabular-nums}
+.lab-tools>*{min-width:0;max-width:100%}
+.lab-tools :is(button,select,input){background:var(--card,var(--panel));border:1px solid color-mix(in srgb,currentColor 21%,transparent);color:var(--text);min-height:40px;padding:.5rem .75rem;border-radius:10px;font:inherit;font-size:.88rem}
+.lab-tools button{cursor:pointer;font-weight:600}
+.lab-tools button:is(:hover,[aria-pressed=true]){color:var(--accent);border-color:currentColor;background:var(--accent-dim)}
+.lab-tools small{color:var(--muted)}
+.lab-tools strong{margin-right:auto}
+main :is(input,select,button,textarea):focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+main :is(.panel,.card){min-width:0}
+@media(max-width:520px){.lab-tools{padding:.65rem;gap:.5rem}.lab-tools strong{flex-basis:100%}}
+@media(prefers-reduced-motion:reduce){main *,main *:before{transition:none!important}}
+#agenda{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:none;border:0;padding:0}
+#agenda button{text-align:left;display:grid;gap:.25rem;padding:clamp(.5rem,2vw,1.1rem);border-radius:15px}
+#agenda b{font-size:1.7rem;line-height:1.1}
+#agenda button:last-child b{color:var(--danger)}
+.todo{grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:.45rem}
+.todo .edit-task{font-size:.8rem;width:auto;color:var(--accent);font-weight:650}
+#add-form button:not([hidden])[type=button]{background:none;color:var(--text);border:0;cursor:pointer;padding:.5rem}
+@media(max-width:440px){#agenda button{font-size:.76rem}.todo{padding:.65rem}.todo .edit-task{padding:.25rem}}
+</style>
 </head>
 <body>
   <header class="site-header">
@@ -246,6 +267,9 @@
   <main>
     <h1>As tuas tarefas</h1>
     <p class="lead">Adiciona, conclui e filtra. Tudo fica neste browser (localStorage) — nada é enviado para um servidor.</p>
+    <div class="lab-tools" id="agenda" aria-label="Prazos" role="group">
+      <button data-period="all">Todas <b></b></button><button data-period="today">Hoje <b></b></button><button data-period="late">Em atraso <b></b></button>
+    </div>
     <form class="card add" id="add-form" autocomplete="off">
       <input type="text" id="title" name="title" placeholder="Nova tarefa…" required maxlength="200" aria-label="Texto da tarefa" />
       <input type="date" id="due" name="due" aria-label="Data limite (opcional)" />
@@ -308,8 +332,30 @@
       else if (cls === "soon") extra = " · hoje";
       return "Até " + due.split("-").reverse().join("/") + extra;
     }
+    let period = "all", editing = null;
+    const inPeriod = (task, key) => key === "all" || (!task.done && !!task.due &&
+      (key === "today" ? task.due === todayISO() : task.due < todayISO()));
+    const editButtons = document.createElement("button");
+    editButtons.type = "button";
+    editButtons.textContent = "Cancelar";
+    editButtons.hidden = true;
+    $("add-form").append(editButtons);
+    function editTask(t) {
+      editing = t;
+      $("title").value = t?.title || "";
+      $("due").value = t?.due || "";
+      $("add-form").querySelector('[type="submit"]').textContent = t ? "Guardar" : "Adicionar";
+      editButtons.hidden = !t;
+      if (t) $("title").focus();
+    }
+    editButtons.onclick = () => editTask(null);
+    $("agenda").onclick = e => {
+      const b = e.target.closest("[data-period]");
+      if (b) { period = b.dataset.period; render(); }
+    };
     function visible() {
       return items.filter((t) => {
+        if (!inPeriod(t, period)) return false;
         if (!t.title.toLocaleLowerCase().includes($("search-tasks").value.trim().toLocaleLowerCase())) return false;
         if (filter === "active") return !t.done;
         if (filter === "done") return t.done;
@@ -319,6 +365,10 @@
     function render() {
       const list = $("list");
       const shown = visible();
+      $("agenda").querySelectorAll("button").forEach(b => {
+        b.setAttribute("aria-pressed", String(b.dataset.period === period));
+        b.querySelector("b").textContent = items.filter(t => inPeriod(t, b.dataset.period)).length;
+      });
       list.innerHTML = "";
       shown.forEach((t) => {
         const li = document.createElement("li");
@@ -350,16 +400,23 @@
         del.textContent = "×";
         del.addEventListener("click", () => {
           if (!window.confirm("Apagar esta tarefa?")) return;
+          if (editing === t) editTask(null);
           items = items.filter((x) => x.id !== t.id);
           save();
           render();
         });
-        li.append(box, body, del);
+        const edit = document.createElement("button");
+        edit.className = "icon-btn edit-task";
+        edit.textContent = "Editar";
+        edit.setAttribute("aria-label", "Editar " + t.title);
+        edit.onclick = () => editTask(t);
+        li.append(box, body, edit, del);
         list.appendChild(li);
       });
       const active = items.filter((t) => !t.done).length;
       $("count").textContent = active + (active === 1 ? " activa" : " activas") + " · " + items.length + " no total";
       $("empty").hidden = shown.length > 0;
+      $("empty").textContent = items.length ? "Sem tarefas para estes filtros." : "Adiciona a tua primeira tarefa acima.";
       $("completion").max = Math.max(1,items.length); $("completion").value=items.length-active; $("progress-label").textContent=(items.length-active)+" de "+items.length+" concluídas";
     }
 
@@ -367,7 +424,11 @@
       e.preventDefault();
       const title = $("title").value.trim();
       if (!title) return;
-      items.unshift({
+      if (editing) {
+        editing.title = title;
+        editing.due = $("due").value;
+        editTask(null);
+      } else items.unshift({
         id: uid(),
         title,
         due: $("due").value || "",
