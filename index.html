@@ -262,6 +262,41 @@ main :is(.panel,.card){min-width:0}
 @media(pointer:coarse){button:not(.cell){min-height:40px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}button,a,input{transition:none!important}}
 </style>
+<style>
+#agenda button{flex:1;display:flex;justify-content:space-between;gap:.55rem}#agenda b{font-variant-numeric:tabular-nums}main .todo .title{overflow-wrap:anywhere}main .todo .edit-task{width:auto;min-width:64px;padding-inline:.55rem}main [hidden]{display:none!important}#completion{height:.5rem}
+</style>
+<style>
+/* Compact workspace, with the main controls above the fold. */
+html[data-theme="light"]{--accent:#15644d;--muted:#4b5e70;--line:#d8e0e8}
+html[data-theme="dark"]{--muted:#b3c3d6;--line:#354255}
+body{font-variant-numeric:tabular-nums}
+body main h1{font-size:clamp(1.78rem,3.6vw,2.95rem);line-height:1.1;letter-spacing:-.044em;margin:0 0 .45rem;text-wrap:balance;color:var(--text)}
+body main .lead{font-size:1rem;line-height:1.52;max-width:70ch;margin-bottom:1.2rem}
+body header{padding-block:.75rem}
+body main :is(input,select,textarea){accent-color:var(--accent)}
+body :is(a,button,input,select,textarea,summary):focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+body main .lab-tools{border-radius:10px;padding:.65rem .85rem;gap:.6rem}
+main button:not(:disabled),summary{cursor:pointer}
+main button:disabled{cursor:default}
+main :is(.card,.panel){box-shadow:0 2px 5px #0a20350a;overflow-wrap:anywhere}
+@media(max-width:600px){
+ body main .lead{font-size:.94rem}
+ body main :is(input:not([type=checkbox],[type=radio],[type=range]),select,textarea){font-size:16px}
+ body main .lab-tools{align-items:stretch}
+ body main .lab-tools :is(input:not([type=checkbox]),select){flex:1 1 9rem}
+ body main .lab-tools button,body main .btn{min-height:42px}
+ .header-right>.muted{display:none}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:0s!important;animation-duration:0s!important;scroll-behavior:auto!important}}
+
+
+button#export::before{content:"";display:inline-block;vertical-align:-.16em;margin-right:.45em;width:1.1em;height:1.1em;background:currentColor;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%203v12m-5-5%205%205%205-5M4%2016v5h16v-5%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat}
+
+
+
+
+
+</style>
 </head>
 <body>
   <header class="site-header">
@@ -282,7 +317,7 @@ main :is(.panel,.card){min-width:0}
       <input type="date" id="due" name="due" aria-label="Data limite (opcional)" />
       <button class="btn-gold" type="submit">Adicionar</button>
     </form>
-    <p id="storage-status" role="status"></p><section class="card" style="margin-top:1rem"><label for="search-tasks">Pesquisar tarefas</label><input id="search-tasks" type="text" placeholder="Escreve para filtrar…" /><progress id="completion" max="1" value="0" style="width:100%;margin-top:.8rem;accent-color:var(--accent)" aria-label="Progresso das tarefas"></progress><small id="progress-label" class="meta"></small></section><div class="toolbar">
+    <p id="storage-status" role="status"></p><section class="card" style="margin-top:1rem"><label for="search-tasks">Pesquisar tarefas</label><input id="search-tasks" type="search" placeholder="Escreve para filtrar…" /><progress id="completion" max="1" value="0" style="width:100%;margin-top:.8rem;accent-color:var(--accent)" aria-label="Progresso das tarefas"></progress><small id="progress-label" class="meta"></small></section><div class="toolbar">
       <div class="filters" role="group" aria-label="Filtro">
         <button class="btn-ghost" data-filter="all" aria-pressed="true" type="button">Todas</button>
         <button class="btn-ghost" data-filter="active" aria-pressed="false" type="button">Activas</button>
@@ -360,10 +395,22 @@ main :is(.panel,.card){min-width:0}
       const b = e.target.closest("[data-period]");
       if (b) { period = b.dataset.period; render(); }
     };
+    const fold = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+    const clear = document.createElement("button");
+    clear.className = "btn-ghost";
+    clear.type = "button";
+    clear.textContent = "Limpar filtros";
+    $("empty").after(clear);
+    clear.onclick = () => {
+      $("search-tasks").value = "";
+      period = "all";
+      document.querySelector('[data-filter="all"]').click();
+      $("search-tasks").focus();
+    };
     function visible() {
       return items.filter((t) => {
         if (!inPeriod(t, period)) return false;
-        if (!t.title.toLocaleLowerCase().includes($("search-tasks").value.trim().toLocaleLowerCase())) return false;
+        if (!fold(t.title).includes(fold($("search-tasks").value.trim()))) return false;
         if (filter === "active") return !t.done;
         if (filter === "done") return t.done;
         return true;
@@ -372,6 +419,8 @@ main :is(.panel,.card){min-width:0}
     function render() {
       const list = $("list");
       const shown = visible();
+      clear.hidden = period === "all" && filter === "all" && !$("search-tasks").value;
+      $("export").disabled = !items.length;
       $("agenda").querySelectorAll("button").forEach(b => {
         b.setAttribute("aria-pressed", String(b.dataset.period === period));
         b.querySelector("b").textContent = items.filter(t => inPeriod(t, b.dataset.period)).length;
@@ -403,7 +452,7 @@ main :is(.panel,.card){min-width:0}
         const del = document.createElement("button");
         del.className = "icon-btn";
         del.type = "button";
-        del.setAttribute("aria-label", "Apagar tarefa");
+        del.setAttribute("aria-label", "Apagar tarefa " + t.title);
         del.textContent = "×";
         del.addEventListener("click", () => {
           if (!window.confirm("Apagar esta tarefa?")) return;
@@ -459,6 +508,13 @@ main :is(.panel,.card){min-width:0}
       });
     });
 
+    $("title").addEventListener("keydown", e => { if (editing && e.key === "Escape") editTask(null); });
+    let lastDay = todayISO();
+    function refreshDate() {
+      if (todayISO() !== lastDay) { lastDay = todayISO(); render(); }
+    }
+    document.addEventListener("visibilitychange", refreshDate);
+    setInterval(refreshDate, 30000);
     $("export").addEventListener("click", () => {
       const blob = new Blob([JSON.stringify(items, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
